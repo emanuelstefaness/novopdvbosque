@@ -3,6 +3,8 @@ import '../kds.css'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getPedidosBar, setPedidoSectorStatus } from '../api'
 import { useSocket } from '../socket'
+import useAtualizacao from '../hooks/useAtualizacao'
+import HistoricoProntos from '../components/producao/HistoricoProntos'
 import ComandaCabecalho from '../components/producao/ComandaCabecalho'
 import useAgora from '../hooks/useAgora'
 import useComandasNovas from '../hooks/useComandasNovas'
@@ -24,6 +26,7 @@ export default function Bar() {
   }
 
   useEffect(() => { const initial=setTimeout(()=>void load(),0); return () => { clearTimeout(initial); if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current) } }, [])
+  useAtualizacao(load)
   useSocket(() => {
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current)
     loadTimeoutRef.current = setTimeout(() => { load(); loadTimeoutRef.current = null }, 350)
@@ -74,6 +77,7 @@ export default function Bar() {
             <p className="kds-sub">Caipirinhas, doses e drinks — pedidos organizados por comanda e prioridade de preparo.</p>
           </div>
           <div className="kds-indicadores" aria-label="Indicadores da fila">
+            <HistoricoProntos tela="bar" />
             <span className="kds-indicador"><b>{cards.length}</b> {cards.length === 1 ? 'comanda na fila' : 'comandas na fila'}</span>
             <span className="kds-indicador"><b>{totalItens}</b> {totalItens === 1 ? 'item' : 'itens'} para produzir</span>
           </div>

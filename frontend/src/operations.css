@@ -1285,3 +1285,13 @@
 .history-status.is-entregue { color: #35d67c; border-color: rgba(53, 214, 124, 0.45); }
 .history-status.is-cancelado { color: #ff6b7a; border-color: rgba(255, 107, 122, 0.5); }
 .history-item-obs { color: #ffe2a1; }
+
+.kds-prontos-botao { cursor: pointer; color: var(--ink, #eef1f6); }
+.kds-prontos-botao:hover { border-color: #35d67c; }
+.kds-prontos-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.kds-prontos-lista li { display: grid; grid-template-columns: 48px 36px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line, #2b3036); border-radius: 8px; font-size: 15px; }
+.kds-prontos-lista time { font-weight: 800; font-variant-numeric: tabular-nums; }
+.kds-prontos-lista b { color: #35d67c; }
+.kds-prontos-lista small { display: block; color: var(--muted, #98a2b3); font-size: 12px; }
+.kds-prontos-comanda { text-align: right; font-weight: 700; }
+.pdv-app .account-modal-backdrop.kds-prontos-fundo, .account-modal-backdrop.kds-prontos-fundo { z-index: 200; }

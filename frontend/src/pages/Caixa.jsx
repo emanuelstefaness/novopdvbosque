@@ -26,7 +26,6 @@ import { textoResumoAddonsPedido } from "../utils/lancheAddons";
 import CaixaQuickAdd from "../components/CaixaQuickAdd";
 import CashPayment from "../components/CashPayment";
 import CashShift from "../components/CashShift";
-import ItemActionsMenu from "../components/ItemActionsMenu";
 import {
   startCaixaOnlineOrderAlarm,
   stopCaixaOnlineOrderAlarm,
@@ -919,15 +918,14 @@ export default function Caixa() {
                           <strong>{cash(g.lineTotal)}</strong>
                         </td>
                         <td className="register-consumption-actions">
-                          <ItemActionsMenu
-                            label={`Mais ações de ${g.item_name}`}
-                            actions={[
-                              { label: "Aumentar +1", onClick: () => incrementGroup(g), disabled: !!summary.comanda.locked },
-                              { label: "Diminuir -1", onClick: () => decrementGroup(g), disabled: !!summary.comanda.locked },
-                              { label: "Editar", onClick: () => openEditGroup(g), disabled: g.rows.length !== 1 || !!summary.comanda.locked },
-                              { label: "Excluir", danger: true, onClick: () => deleteGroup(g), disabled: !!summary.comanda.locked },
-                            ]}
-                          />
+                          <div className="row-actions" role="group" aria-label={`Ações de ${g.item_name}`}>
+                            <button type="button" title="Diminuir 1" aria-label={`Diminuir 1 de ${g.item_name}`} disabled={!!summary.comanda.locked} onClick={() => decrementGroup(g)}>−</button>
+                            <button type="button" title="Aumentar 1" aria-label={`Aumentar 1 de ${g.item_name}`} disabled={!!summary.comanda.locked} onClick={() => incrementGroup(g)}>+</button>
+                            {g.rows.length === 1 && (
+                              <button type="button" className="is-texto" disabled={!!summary.comanda.locked} onClick={() => openEditGroup(g)}>Editar</button>
+                            )}
+                            <button type="button" className="is-excluir" title="Excluir" aria-label={`Excluir ${g.item_name}`} disabled={!!summary.comanda.locked} onClick={() => deleteGroup(g)}><Icon name="trash" size={16} /></button>
+                          </div>
                         </td>
                       </tr>
                     ))}

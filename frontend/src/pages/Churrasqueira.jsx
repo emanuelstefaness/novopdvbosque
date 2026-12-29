@@ -3,6 +3,8 @@ import '../kds.css'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { getPedidosGrill, getProductionGrill, markPedidoChurrasqueiraReady } from '../api'
 import { useSocket } from '../socket'
+import useAtualizacao from '../hooks/useAtualizacao'
+import HistoricoProntos from '../components/producao/HistoricoProntos'
 import ComandaCabecalho from '../components/producao/ComandaCabecalho'
 import useAgora from '../hooks/useAgora'
 import useComandasNovas from '../hooks/useComandasNovas'
@@ -87,6 +89,7 @@ export default function Churrasqueira() {
 
   const loadTimeoutRef = useRef(null)
   useEffect(() => { const initial=setTimeout(()=>void load(),0); return () => { clearTimeout(initial); if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current) } }, [])
+  useAtualizacao(load)
   useSocket(() => {
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current)
     loadTimeoutRef.current = setTimeout(() => { load(); loadTimeoutRef.current = null }, 400)
@@ -171,6 +174,7 @@ export default function Churrasqueira() {
             <p className="kds-sub">Pedidos organizados por comanda e prioridade de preparo.</p>
           </div>
           <div className="kds-indicadores" aria-label="Indicadores da fila">
+            <HistoricoProntos tela="grill" />
             <span className="kds-indicador" title="Total de comandas na fila"><b>{cards.length}</b> {cards.length === 1 ? 'comanda na fila' : 'comandas na fila'}</span>
             <span className="kds-indicador" title="Unidades pendentes na churrasqueira"><b>{totalItens}</b> {totalItens === 1 ? 'item' : 'itens'} para produzir</span>
             {totalMinimized && (

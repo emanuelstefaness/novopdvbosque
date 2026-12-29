@@ -471,6 +471,14 @@ export function initDb() {
     }
   }
 
+  // Histórico do que foi dado como pronto na churrasqueira e no bar
+  db.exec(`CREATE TABLE IF NOT EXISTS producao_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pedido_id INTEGER, tela TEXT NOT NULL, quantidade INTEGER NOT NULL, item_nome TEXT NOT NULL,
+    comanda_numero INTEGER, mesa TEXT, ponto TEXT, observacao TEXT, quem TEXT,
+    pronto_em TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+  )`);
+
   // Itens do iFood (de-para inicial): nome no catálogo do iFood → item do PDV (define o setor e entra na contagem)
   try {
     const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {creditFor} from '../billing.js';
 import { resolveLancheAddonsFromBody } from '../lancheAddons.js';
 import { broadcastAll } from '../socket.js';
+import { registrarPronto, prontosDoExpediente } from '../productionLog.js';
 import { getPedidoSector, BAR_CATEGORY_SLUGS } from '../itemSector.js';
 
 export const pedidosRouter = Router();
@@ -120,6 +121,11 @@ pedidosRouter.get('/by-comanda/:comanda_id', (req, res) => {
     ORDER BY p.created_at
   `).all(Number(req.params.comanda_id));
   res.json(list);
+});
+
+// Histórico de prontos do expediente (churrasqueira = grill, ou bar)
+pedidosRouter.get('/prontos/:tela', (req, res) => {
+  res.json(prontosDoExpediente(getDb(req), req.params.tela));
 });
 
 pedidosRouter.get('/kitchen', (req, res) => {
@@ -247,6 +253,7 @@ pedidosRouter.get('/bar', (req, res) => {
       c.origem AS comanda_origem, c.origem_ref AS comanda_origem_ref,
       COALESCE(NULLIF(TRIM(c.tipo_online), ''), o.tipo) AS comanda_tipo_online,
       COALESCE(s.status, 'pending') as sector_status,
+      MAX(0, p.quantity - COALESCE(s.fulfilled_quantity, 0)) AS quantity,
       w.name as waiter_name
     FROM pedidos p
     JOIN items i ON i.id = p.item_id
@@ -401,7 +408,16 @@ pedidosRouter.patch('/churrasqueira-ready/:pedidoId', (req, res) => {
     const done=req.body?.one===true?Math.min(row.quantity,(existing?.fulfilled_quantity||0)+1):row.quantity;
     db.prepare("INSERT OR REPLACE INTO pedido_sector_status(pedido_id,sector,status,fulfilled_quantity,updated_at) VALUES(?,?,?,?,datetime('now','localtime'))").run(pid,sector,done>=row.quantity?'ready':(existing?.status||'pending'),done);
   }};
+  const prontoAntes = (sector) => db.prepare('SELECT fulfilled_quantity AS n, status FROM pedido_sector_status WHERE pedido_id=? AND sector=?').get(pid, sector);
+  const setorPrincipal = () => (prontoAntes('grill') ? 'grill' : 'kitchen');
   const run = db.transaction(() => {
+    const setor = setorPrincipal();
+    const antes = prontoAntes(setor);
+    aplicar();
+    const depois = prontoAntes(setorPrincipal());
+    if (antes?.status !== 'ready') registrarPronto(db, pid, 'grill', (depois?.n || 0) - (antes?.n || 0), req.user?.name);
+  });
+  const aplicar = () => {
     if (slug === 'acompanhamentos') {
       if (!ig) {
         ins.run(pid, 'kitchen');
@@ -420,7 +436,7 @@ pedidosRouter.patch('/churrasqueira-ready/:pedidoId', (req, res) => {
       return;
     }
     ins.run(pid, 'grill');
-  });
+  };
   run();
   broadcastAll('pedidos', {});
   io?.to('kitchen').emit('pedidos', {});
@@ -445,7 +461,14 @@ pedidosRouter.patch('/:id/sector-status', (req, res) => {
   const io = req.app.get('io');
   const { sector, status } = req.body || {};
   if (!sector || !status) return res.status(400).json({ error: 'sector e status obrigatórios' });
-  db.prepare("INSERT OR REPLACE INTO pedido_sector_status (pedido_id, sector, status, updated_at) VALUES (?, ?, ?, datetime('now','localtime'))").run(Number(req.params.id), sector, status);
+  const id = Number(req.params.id);
+  db.transaction(() => {
+    const antes = db.prepare('SELECT status, fulfilled_quantity FROM pedido_sector_status WHERE pedido_id=? AND sector=?').get(id, sector);
+    const qtd = db.prepare('SELECT quantity FROM pedidos WHERE id=?').get(id)?.quantity || 0;
+    const feito = status === 'ready' ? qtd : antes?.fulfilled_quantity || 0;
+    db.prepare("INSERT OR REPLACE INTO pedido_sector_status (pedido_id, sector, status, fulfilled_quantity, updated_at) VALUES (?, ?, ?, ?, datetime('now','localtime'))").run(id, sector, status, feito);
+    if (status === 'ready' && antes?.status !== 'ready') registrarPronto(db, id, sector, qtd - (antes?.fulfilled_quantity || 0), req.user?.name);
+  })();
   broadcastAll('pedidos', {});
   io.to('kitchen').emit('pedidos', {});
   io.to('grill').emit('pedidos', {});
@@ -460,17 +483,35 @@ pedidosRouter.patch('/:id', (req, res) => {
   if(existing.comanda_locked) return res.status(400).json({error:'Pedido bloqueado. Desbloqueie antes de alterar.'});
   if(req.body.quantity!==undefined && (!Number.isInteger(Number(req.body.quantity)) || Number(req.body.quantity)<1)) return res.status(400).json({error:'Quantidade inválida'});
   if(req.body.unit_price!==undefined && (!Number.isFinite(Number(req.body.unit_price)) || Number(req.body.unit_price)<0)) return res.status(400).json({error:'Preço inválido'});
-  const { quantity, unit_price, observations, status } = req.body || {};
+  const { unit_price, observations, status } = req.body || {};
+  let { quantity } = req.body || {};
+  const id = Number(req.params.id);
+  const setores = db.prepare('SELECT sector, status, fulfilled_quantity FROM pedido_sector_status WHERE pedido_id=?').all(id);
+  const jaProduziu = setores.some((s) => s.status === 'ready' || s.fulfilled_quantity > 0);
+  let acrescentado = false;
+  if (quantity !== undefined && Number(quantity) > existing.quantity && jaProduziu) {
+    const extra = Number(quantity) - existing.quantity;
+    db.transaction(() => {
+      const novo = db.prepare(`INSERT INTO pedidos (comanda_id, item_id, quantity, unit_price, observations, meat_point, caipirinha_base, caipirinha_picole, dose_accompaniment, prato_feito_espetinho_id, extra_caramelized_onion, extra_hamburger, sector, billing_service_percent, billing_service_group, launched_by)
+        SELECT comanda_id, item_id, ?, ?, ?, meat_point, caipirinha_base, caipirinha_picole, dose_accompaniment, prato_feito_espetinho_id, extra_caramelized_onion, extra_hamburger, sector, billing_service_percent, billing_service_group, ? FROM pedidos WHERE id = ?`)
+        .run(extra, unit_price !== undefined ? unit_price : existing.unit_price, observations !== undefined ? observations : existing.observations, req.user?.name || null, id).lastInsertRowid;
+      for (const s of setores) db.prepare("INSERT INTO pedido_sector_status (pedido_id, sector, status) VALUES (?, ?, 'pending')").run(novo, s.sector);
+    })();
+    quantity = undefined;
+    acrescentado = true;
+  }
   const updates = [];
   const values = [];
   if (quantity !== undefined) { updates.push('quantity = ?'); values.push(quantity); }
   if (unit_price !== undefined) { updates.push('unit_price = ?'); values.push(unit_price); }
   if (observations !== undefined) { updates.push('observations = ?'); values.push(observations); }
   if (status !== undefined) { updates.push('status = ?'); values.push(status); }
-  if (!updates.length) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
+  if (!updates.length && !acrescentado) return res.status(400).json({ error: 'Nenhum campo para atualizar' });
   updates.push("updated_at = datetime('now','localtime')");
   values.push(Number(req.params.id));
   db.prepare(`UPDATE pedidos SET ${updates.join(', ')} WHERE id = ?`).run(...values);
+  // Diminuiu até o que já estava pronto: não sobra nada para produzir
+  if (quantity !== undefined) db.prepare("UPDATE pedido_sector_status SET status='ready' WHERE pedido_id=? AND status!='ready' AND fulfilled_quantity>=?").run(id, Number(quantity));
   broadcastAll('pedidos', {});
   broadcastAll('comandas', {});
   res.json({ ok: true });

@@ -171,3 +171,27 @@
 .pdv-app .online-switch.is-open .online-switch-dot { background: #3ecf6e; box-shadow: 0 0 0 4px rgba(62, 207, 110, 0.18); }
 .pdv-app .online-switch.is-closed .online-switch-dot { background: #f08a8a; box-shadow: 0 0 0 4px rgba(240, 138, 138, 0.18); }
 .pdv-app .online-switch-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Ações do item na conta: sempre visíveis (um menu suspenso ficava escondido dentro da rolagem) */
+.pdv-app .account-modal .register-consumption-actions, .pdv-app .account-modal .register-consumption-actions-head { width: 1%; white-space: nowrap; }
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.pdv-app .row-actions button { display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 38px; padding: 0; border-radius: 8px; border: 1px solid #3c4549; background: #191a1d; color: #edeff2; font-size: 20px; line-height: 1; }
+.pdv-app .row-actions button:hover:not(:disabled) { border-color: #3ecf6e; }
+.pdv-app .row-actions button:disabled { opacity: 0.4; }
+.pdv-app .row-actions .is-texto { font-size: 12px; font-weight: 600; padding: 0 10px; }
+.pdv-app .row-actions .is-excluir { color: #e2585c; }
+
+/* Tela baixa, estreita ou com zoom: uma rolagem só na conta inteira, com o total e o Pagamento sempre à vista */
+@media (max-height: 760px), (max-width: 760px) {
+  .account-modal-backdrop { padding: 8px; }
+  .pdv-app .account-modal { display: block; max-height: calc(100dvh - 16px); overflow-y: auto; }
+  .account-modal .account-modal-columns, .account-modal .account-modal-main { min-height: auto; }
+  .account-modal .account-modal-sidebar, .account-modal .account-modal-main .account-scroll-body { overflow: visible; }
+  .account-modal .account-modal-topbar { padding-top: 10px; padding-bottom: 10px; }
+  .account-modal .register-settlement { position: sticky; bottom: 0; z-index: 5; padding: 10px 16px; }
+}
+@media (max-width: 760px) {
+  .account-modal .account-modal-main { order: -1; }
+  .account-modal .register-consumption { overflow-x: auto; }
+  .pdv-app .account-modal .register-consumption th:nth-child(3), .pdv-app .account-modal .register-consumption td:nth-child(3) { display: none; }
+}

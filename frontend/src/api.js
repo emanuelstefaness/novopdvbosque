@@ -546,3 +546,9 @@ export async function getHistoricoComanda(sessionKey) {
   if (!r.ok) throw new Error(d.error || 'Falha ao carregar a comanda');
   return d;
 }
+
+export async function getProntos(tela) {
+  const r = await apiFetch(`${API}/api/pedidos/prontos/${tela}`);
+  if (!r.ok) throw new Error('Falha ao carregar os prontos');
+  return r.json();
+}

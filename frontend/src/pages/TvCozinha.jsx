@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { getPedidosKitchen } from '../api'
 import { useSocket } from '../socket'
+import useAtualizacao from '../hooks/useAtualizacao'
 import { comandaOnlineLabel, comandaOrigemLabel, isTipoPedidoOnline, pedidoOnlineTvBannerModel, tvPedidoCardClass } from '../utils/comandaOnlineVisual'
 
 export default function TvCozinha() {
@@ -15,6 +16,7 @@ export default function TvCozinha() {
   const recargaRef = useRef(null)
   useEffect(() => () => { if (recargaRef.current) clearTimeout(recargaRef.current) }, [])
   // Cada pedido lancado no restaurante dispara este evento: junta varios em uma unica recarga
+  useAtualizacao(load)
   useSocket(() => {
     if (recargaRef.current) clearTimeout(recargaRef.current)
     recargaRef.current = setTimeout(() => { void load(); recargaRef.current = null }, 350)

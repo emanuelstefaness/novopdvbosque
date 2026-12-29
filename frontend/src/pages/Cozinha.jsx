@@ -2,6 +2,7 @@ import '../production.css'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { getPedidosKitchen, setPedidoSectorStatus, fulfillKitchenUnit } from '../api'
 import { useSocket } from '../socket'
+import useAtualizacao from '../hooks/useAtualizacao'
 import PedidoElapsed from '../components/PedidoElapsed'
 import {earliestCreatedAt} from '../utils/pedidoTime'
 import { comandaOnlineLabel, comandaOrigemLabel, isPedidoOnline, tipoOnlineFromPedido } from '../utils/comandaOnlineVisual'
@@ -62,6 +63,7 @@ export default function Cozinha() {
   }
 
   useEffect(() => { const initial=setTimeout(()=>void load(),0); return () => { clearTimeout(initial); if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current) } }, [])
+  useAtualizacao(load)
   useSocket(() => {
     if (loadTimeoutRef.current) clearTimeout(loadTimeoutRef.current)
     loadTimeoutRef.current = setTimeout(() => { load(); loadTimeoutRef.current = null }, 350)

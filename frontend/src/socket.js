@@ -35,12 +35,16 @@ export function useSocket(on) {
     const fNovo = wrap('novo-pedido-online');
     const fOrders = wrap('orders');
 
+    const fConectou = wrap('connect');
+
+    s.on('connect', fConectou);
     s.on('comandas', fComandas);
     s.on('pedidos', fPedidos);
     s.on('novo-pedido-online', fNovo);
     s.on('orders', fOrders);
 
     return () => {
+      s.off('connect', fConectou);
       s.off('comandas', fComandas);
       s.off('pedidos', fPedidos);
       s.off('novo-pedido-online', fNovo);
