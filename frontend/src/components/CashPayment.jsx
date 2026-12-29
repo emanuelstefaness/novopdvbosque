@@ -21,7 +21,7 @@ export default function CashPayment({summary,onClose,onPaid}){
  useEffect(()=>{const el=document.querySelector('.payment-dialog'),before=document.activeElement;el.querySelector('button')?.focus();const key=e=>{if(e.key==='Escape'&&!lock.current)onClose();if(e.key==='Tab'){const all=[...el.querySelectorAll('button,input,select')].filter(x=>!x.disabled&&x.getClientRects().length);if(e.shiftKey&&document.activeElement===all[0]){e.preventDefault();all.at(-1)?.focus();}else if(!e.shiftKey&&document.activeElement===all.at(-1)){e.preventDefault();all[0]?.focus();}}};document.addEventListener('keydown',key);return()=>{document.removeEventListener('keydown',key);before?.focus();};},[onClose]);
  const receive=async()=>{if(lock.current)return;lock.current=true;setBusy(true);setError('');try{
  const payload={comanda_id:summary.comanda.id,selection:selected.map(p=>({id:p.id,quantity:p.quantity})),expected_total:total,...(advance?{amount:total}:{}),tenders:tenders.map(t=>({...t,amount:Number(t.amount)}))};
- const fingerprint=JSON.stringify(payload);if(request.current?.fingerprint!==fingerprint)request.current={fingerprint,key:crypto.randomUUID()};
+ const fingerprint=JSON.stringify(payload);if(request.current?.fingerprint!==fingerprint)request.current={fingerprint,key:crypto.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`};
  const result=await cashOperation('receive',{...payload,request_key:request.current.key});onPaid(result);
  }catch(e){setError(e.message);}finally{lock.current=false;setBusy(false);}};
  const split=()=>{const n=Math.min(20,Math.max(1,Math.floor(Number(people)||1))),c=cent(total),base=Math.floor(c/n);setTenders(Array.from({length:n},(_,i)=>({method:'pix',amount:((base+(i<c%n?1:0))/100).toFixed(2)})));};
